@@ -21,6 +21,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   const g = await getGalleryBySlug(slug.data);
   if (!g || isExpired(g)) return fail(404, "Not found.");
+  // Gallery passwords can be short, so also cap guesses on one gallery across all addresses.
+  if (g.password_hash && !(await hitRateLimit(`gal-all:${slug.data}`, 200, 60 * 60))) {
+    return fail(429, "Too many attempts. Please wait a while and try again.");
+  }
   if (!g.password_hash || (await checkGalleryPassword(data.password, g.password_hash))) {
     await clearRateLimit(limitKey);
     await grantGalleryAccess(g);

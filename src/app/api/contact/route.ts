@@ -1,4 +1,5 @@
 import { verifySolution } from "altcha-lib/v1";
+import { checkFormLimits } from "@/lib/formGuard";
 
 interface ContactBody {
   name?: string;
@@ -20,7 +21,14 @@ export async function POST(req: Request) {
   } catch {
     return json({ error: "Missing required fields" }, 400);
   }
-  const { name, email, phone, session, dates, message, company, altcha } = body;
+  const cap = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  const { company, altcha } = body;
+  const name = cap(body.name, 120).replace(/[\r\n]+/g, " ");
+  const email = cap(body.email, 200).trim();
+  const phone = cap(body.phone, 40);
+  const session = cap(body.session, 120);
+  const dates = cap(body.dates, 300);
+  const message = cap(body.message, 4000);
 
   // Honeypot: a real visitor never sees or fills this field.
   if (company) return json({ success: true }, 200);
@@ -35,6 +43,9 @@ export async function POST(req: Request) {
   if (!verified) return json({ error: "Captcha verification failed" }, 400);
 
   if (!name || !email || !message) return json({ error: "Missing required fields" }, 400);
+
+  const limited = await checkFormLimits({ site: "lilylynne", secret: process.env.ALTCHA_HMAC_KEY as string, ip: req.headers.get("x-real-ip") ?? "unknown", token: altcha });
+  if (limited) return json({ error: "Too many messages. Please try again later." }, 429);
 
   try {
     const resendRes = await fetch("https://api.resend.com/emails", {

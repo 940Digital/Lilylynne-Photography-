@@ -28,7 +28,21 @@ const config: NextConfig = {
     ];
   },
   async headers() {
-    return ["/admin/:path*", "/g/:path*", "/api/:path*"].map((source) => ({ source, headers: noindex }));
+    const everywhere = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Strict-Transport-Security", value: "max-age=63072000" },
+    ];
+    // Nobody else may put the admin or a client gallery inside their own page (clickjacking).
+    const noFrame = [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+    ];
+    return [
+      { source: "/:path*", headers: everywhere },
+      { source: "/admin/:path*", headers: [...noindex, ...noFrame] },
+      { source: "/g/:path*", headers: [...noindex, ...noFrame] },
+      { source: "/api/:path*", headers: noindex },
+    ];
   },
 };
 
